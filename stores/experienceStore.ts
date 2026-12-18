@@ -44,6 +44,8 @@ export interface ExperienceState {
   notify: (text: string) => void;
   captureRequest: number;
   requestCapture: () => void;
+  subtitle: { id: number; text: string } | null;
+  say: (text: string) => void;
 }
 
 export const useExperience = create<ExperienceState>((set, get) => ({
@@ -91,6 +93,8 @@ export const useExperience = create<ExperienceState>((set, get) => ({
   notify: (text) => set({ toast: { id: Date.now(), text } }),
   captureRequest: 0,
   requestCapture: () => set((s) => ({ captureRequest: s.captureRequest + 1 })),
+  subtitle: null,
+  say: (text) => set({ subtitle: { id: Date.now(), text } }),
 }));
 
 /**
@@ -122,4 +126,6 @@ export const rt = {
   rpm: 900,
   speed: 0,
   throttle: 0,
+  flame: 0, // exhaust flame size 0..1
+  flameBlue: 0, // nitro flame colour 0..1
 };

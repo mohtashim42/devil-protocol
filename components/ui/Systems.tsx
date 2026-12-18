@@ -10,6 +10,23 @@ import { STAGES } from "@/components/experience/Transformation";
 export function Systems() {
   const engineOn = useExperience((s) => s.engineOn);
   const audioEnabled = useExperience((s) => s.audioEnabled);
+  const engineProfile = useExperience((s) => s.config.engine);
+
+  // Exhaust pops -> flames, robot voice -> subtitles
+  useEffect(() => {
+    audio.onPop = (strength) => {
+      rt.flame = Math.max(rt.flame, 0.55 + strength * 0.45);
+    };
+    audio.onSpeak = (text) => useExperience.getState().say(text);
+    return () => {
+      audio.onPop = null;
+      audio.onSpeak = null;
+    };
+  }, []);
+
+  useEffect(() => {
+    audio.setProfile(engineProfile);
+  }, [engineProfile]);
 
   // Load ?build= share code and secret flag
   useEffect(() => {
@@ -58,7 +75,7 @@ export function Systems() {
         st.notify("HIDDEN SEQUENCE // HELLFIRE");
         if (st.mode === "robot") {
           rt.strike = 0;
-          audio.roar();
+          audio.speak("strike");
           setTimeout(() => {
             audio.boom();
             rt.shake = 0.08;
@@ -67,7 +84,7 @@ export function Systems() {
           if (!audio.engineRunning) {
             st.setEngine(true);
           }
-          [0, 450, 900].forEach((d, i) => setTimeout(() => audio.rev(0.7 + i * 0.15, 0.2), 300 + d));
+          setTimeout(() => audio.burst(), 300);
           [0, 450, 900].forEach((d) => setTimeout(() => (rt.pulse = 1), 300 + d));
         }
       }
@@ -96,6 +113,7 @@ export function Systems() {
   return (
     <>
       <Toast />
+      <Subtitle />
       <TransformOverlay />
     </>
   );
@@ -114,6 +132,23 @@ function Toast() {
     <div className={`toast ${visible ? "on" : ""}`} role="status" aria-live="polite">
       <span className="toast-dot" />
       {toast?.text}
+    </div>
+  );
+}
+
+function Subtitle() {
+  const sub = useExperience((s) => s.subtitle);
+  const [visible, setVisible] = useState(false);
+  useEffect(() => {
+    if (!sub) return;
+    setVisible(true);
+    const id = setTimeout(() => setVisible(false), Math.max(2600, sub.text.length * 80));
+    return () => clearTimeout(id);
+  }, [sub]);
+  return (
+    <div className={`subtitle ${visible ? "on" : ""}`} aria-live="polite">
+      <span className="subtitle-tag">◉ M5-DEVIL</span>
+      <span className="subtitle-text">{sub?.text}</span>
     </div>
   );
 }
@@ -155,6 +190,30 @@ function TransformOverlay() {
       )}
     </div>
   );
+}
+
+/** Rev to the limiter and spit flames. Turns sound + engine on if needed. */
+export function exhaustBurst() {
+  const st = useExperience.getState();
+  if (st.mode !== "car" || st.transforming) return;
+  if (!st.audioEnabled) {
+    audio.init();
+    useExperience.setState({ audioEnabled: true });
+  }
+  if (!st.engineOn) st.setEngine(true);
+  setTimeout(() => audio.burst(), st.engineOn ? 0 : 900);
+  rt.pulse = 1;
+}
+
+/** Make the robot talk (random line). */
+export function robotTalk() {
+  const st = useExperience.getState();
+  if (st.mode !== "robot") return;
+  if (!st.audioEnabled) {
+    audio.init();
+    useExperience.setState({ audioEnabled: true });
+  }
+  audio.speak("taunt");
 }
 
 export function shareBuild() {

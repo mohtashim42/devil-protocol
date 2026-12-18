@@ -6,6 +6,7 @@ export type RimId = "blade" | "turbine" | "mono";
 export type SpoilerId = "none" | "lip" | "wing";
 export type ArmorId = "standard" | "heavy" | "stealth" | "inferno";
 export type EnvId = "night" | "studio" | "cyber";
+export type EngineId = "v8" | "v10" | "v12" | "i6t" | "sc";
 
 export interface MachineConfig {
   paint: PaintId;
@@ -16,6 +17,7 @@ export interface MachineConfig {
   neonColor: EyeId;
   armor: ArmorId;
   env: EnvId;
+  engine: EngineId;
 }
 
 export const PAINTS: Record<PaintId, { label: string; color: string; metalness: number; roughness: number }> = {
@@ -58,6 +60,14 @@ export const ENVS: Record<EnvId, { label: string }> = {
   cyber: { label: "Cyberpunk" },
 };
 
+export const ENGINES: Record<EngineId, { label: string; sub: string }> = {
+  v8: { label: "V8 Biturbo", sub: "Deep M-style rumble" },
+  v10: { label: "V10 Scream", sub: "High-revving race howl" },
+  v12: { label: "V12 Opera", sub: "Smooth, operatic wail" },
+  i6t: { label: "I6 Turbo", sub: "Whistle + blow-off" },
+  sc: { label: "Supercharged", sub: "Blower whine + bark" },
+};
+
 export const DEFAULT_CONFIG: MachineConfig = {
   paint: "obsidian",
   eyes: "devil",
@@ -67,9 +77,10 @@ export const DEFAULT_CONFIG: MachineConfig = {
   neonColor: "devil",
   armor: "standard",
   env: "night",
+  engine: "v8",
 };
 
-const KEYS: (keyof MachineConfig)[] = ["paint", "eyes", "rims", "spoiler", "neon", "neonColor", "armor", "env"];
+const KEYS: (keyof MachineConfig)[] = ["paint", "eyes", "rims", "spoiler", "neon", "neonColor", "armor", "env", "engine"];
 const OPTIONS: Record<keyof MachineConfig, readonly (string | boolean)[]> = {
   paint: Object.keys(PAINTS),
   eyes: Object.keys(EYES),
@@ -79,6 +90,7 @@ const OPTIONS: Record<keyof MachineConfig, readonly (string | boolean)[]> = {
   neonColor: Object.keys(EYES),
   armor: Object.keys(ARMORS),
   env: Object.keys(ENVS),
+  engine: Object.keys(ENGINES),
 };
 
 /** Compact share code: one index per option, e.g. "0-0-0-2-1-0-0-0". */
@@ -89,9 +101,10 @@ export function encodeConfig(c: MachineConfig): string {
 export function decodeConfig(code: string | null | undefined): Partial<MachineConfig> | null {
   if (!code) return null;
   const parts = code.split("-").map((n) => parseInt(n, 10));
-  if (parts.length !== KEYS.length || parts.some((n) => Number.isNaN(n))) return null;
+  // older links have fewer fields: missing ones keep their defaults
+  if (parts.length < 8 || parts.length > KEYS.length || parts.some((n) => Number.isNaN(n))) return null;
   const out: Record<string, unknown> = {};
-  for (let i = 0; i < KEYS.length; i++) {
+  for (let i = 0; i < parts.length; i++) {
     const v = OPTIONS[KEYS[i]][parts[i]];
     if (v === undefined) return null;
     out[KEYS[i]] = v;

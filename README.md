@@ -1,5 +1,7 @@
 # M5 // DEVIL PROTOCOL
 
+**Designed & developed by Dev Mohtashim.**
+
 **Engineered to evolve.** An immersive, real-time 3D automotive experience: explore, customise, drive and transform a futuristic M5-inspired super sedan into a robot.
 
 > Unofficial fan concept / portfolio project. Not affiliated with, endorsed by, or sponsored by BMW AG. All 3D models are original and procedurally generated; specifications are fictional.
@@ -49,3 +51,18 @@ lib/config.ts             option catalogue + share-link encoding
 ## Secrets
 - `↑ ↑ ↓ ↓ ← → ← → B A` unlocks the **Inferno** armour.
 - Type `666` for a hidden sequence (car: launch-control revs, robot: devil strike).
+
+## Drive controls
+| Key | Vehicle | Robot |
+| --- | --- | --- |
+| W A S D | drive | walk |
+| Space | handbrake drift | jump |
+| W + Space + A/D | **donut** (chained spins multiply points) | — |
+| Shift | nitro (blue exhaust flames) | run |
+| B | **exhaust burst** (rev + flame-spitting backfire) | — |
+| E | cycle **exhaust note**: V8 Biturbo, V10 Scream, V12 Opera, I6 Turbo, Supercharged | |
+| V | — | **robot talks** |
+| F | — | devil strike |
+| T / C / P / 1-3 | transform / camera / photo mode / weather | |
+
+The robot voice uses the browser's speech synthesis (pitched down) layered with a synthesised vocoder buzz, and every line is shown as a subtitle.

@@ -2,6 +2,7 @@
   "name": "devil-protocol",
   "version": "0.1.0",
   "private": true,
+  "author": "Dev Mohtashim",
   "description": "M5 // DEVIL PROTOCOL — an unofficial fan concept: interactive 3D automotive experience.",
   "scripts": {
     "dev": "next dev",

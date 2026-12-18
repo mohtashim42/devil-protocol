@@ -48,8 +48,11 @@ export function Loader() {
     <div className={`loader ${entered ? "out" : ""}`}>
       <div className="loader-inner">
         <div className="loader-title">
-          <h1>D E V I L</h1>
-          <p>P R O T O C O L</p>
+          <h1>DEVIL</h1>
+          <p>PROTOCOL</p>
+          <span className="loader-by">
+            by <b>Dev Mohtashim</b>
+          </span>
         </div>
         <div className="loader-sub">INITIALIZING NEURAL SYSTEMS</div>
         <ul className="loader-rows">
@@ -71,7 +74,7 @@ export function Loader() {
               Enter muted
             </button>
           </div>
-          <small>Headphones recommended · Unofficial fan concept</small>
+          <small>Headphones recommended · A Dev Mohtashim project · Unofficial fan concept</small>
         </div>
       </div>
     </div>

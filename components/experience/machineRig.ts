@@ -249,6 +249,21 @@ export class MachineRig {
   neon: THREE.Mesh;
   neonLight: THREE.PointLight;
   coreSpin: THREE.Object3D[] = [];
+  flames: THREE.Group[] = [];
+  private flameOuter = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.1, 0.15), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  private flameInner = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 4.5, 2.2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
+  private flameGeoOuter = (() => {
+    const g = new THREE.ConeGeometry(0.11, 0.9, 12, 1, true);
+    g.translate(0, 0.45, 0);
+    g.rotateX(-HALF_PI); // apex points backwards (-z)
+    return g;
+  })();
+  private flameGeoInner = (() => {
+    const g = new THREE.ConeGeometry(0.06, 0.5, 10, 1, true);
+    g.translate(0, 0.25, 0);
+    g.rotateX(-HALF_PI);
+    return g;
+  })();
   private cfg: MachineConfig | null = null;
   private headlightsOn = true;
   private eyeColor = new THREE.Color("#ff1438");
@@ -518,6 +533,15 @@ export class MachineRig {
         const inner = mesh(cyl(0.042, 0.15, 16), m.dark);
         inner.rotation.x = HALF_PI;
         this.attach(bump, inner, s * x, 0.32, -2.505);
+        // exhaust flame (hidden until the engine pops)
+        const flame = new THREE.Group();
+        const fo = new THREE.Mesh(this.flameGeoOuter, this.flameOuter);
+        const fi = new THREE.Mesh(this.flameGeoInner, this.flameInner);
+        fo.renderOrder = fi.renderOrder = 3;
+        flame.add(fo, fi);
+        flame.visible = false;
+        this.attach(bump, flame, s * x, 0.32, -2.58);
+        this.flames.push(flame);
       }
       // diffuser fins
       for (let i = 0; i < 3; i++) this.attach(bump, mesh(box(0.025, 0.16, 0.34), m.carbon), s * (0.1 + i * 0.12), 0.29, -2.33);
@@ -932,6 +956,21 @@ export class MachineRig {
       r.rotation.x += dt * (0.6 + i * 0.4);
       r.rotation.y += dt * (0.4 + i * 0.3);
     });
+
+    // exhaust flames
+    rt.flame *= Math.exp(-dt * 6);
+    const fl = rt.flame * (1 - smooth(0, 0.08, t));
+    this.flames.forEach((g, i) => {
+      g.visible = fl > 0.03;
+      if (!g.visible) return;
+      const flick = 0.65 + Math.random() * 0.7 * (0.6 + 0.4 * Math.sin(time * 70 + i * 2));
+      g.scale.set(0.7 + fl * 0.9, 0.7 + fl * 0.9, fl * flick * 2.2);
+    });
+    if (fl > 0.03) {
+      const blue = rt.flameBlue;
+      this.flameOuter.color.setRGB(4 - blue * 3.4, 1.1 + blue * 0.6, 0.15 + blue * 5);
+      this.flameInner.color.setRGB(6 - blue * 3, 4.5, 2.2 + blue * 4);
+    }
 
     // wheels
     this.spinGroups.forEach((g) => (g.rotation.x = rt.wheelSpin));

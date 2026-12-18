@@ -10,6 +10,8 @@ import { Transformation } from "@/components/experience/Transformation";
 import { AdaptiveQuality, Effects, PhotoCapture } from "@/components/experience/Effects";
 import { City, generateCity, type AABB, type CityData, BLOCK, HALF, ROAD } from "./City";
 import { flash, keys, tele, useDrive, type DriveEnv } from "./driveState";
+import { ENGINES, type EngineId } from "@/lib/config";
+import { robotTalk } from "@/components/ui/Systems";
 
 const ENV: Record<DriveEnv, { bg: string; fog: number; hemi: number }> = {
   night: { bg: "#04060b", fog: 0.0085, hemi: 0.5 },
@@ -130,6 +132,10 @@ function Player({ city }: { city: CityData }) {
       tmp: new THREE.Vector3(),
       tmp2: new THREE.Vector3(),
       prevVF: 0,
+      donutAngle: 0,
+      donuts: 0,
+      donutOff: 0,
+      bursting: false,
     }),
     []
   );
@@ -160,8 +166,17 @@ function Player({ city }: { city: CityData }) {
       if (up) vF += (nitro ? 34 : 22) * Math.max(0.12, 1 - Math.max(0, vF) / vmax) * dt;
       if (down) vF -= (vF > 0.5 ? 38 : 11) * dt;
       if (!up && !down) vF -= Math.sign(vF) * Math.min(Math.abs(vF), (2.5 + 0.01 * vF * vF) * dt);
-      if (hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 7 * dt);
+      // DONUT: throttle + handbrake + full lock at low speed spins the car on the spot
+      const donut = !!up && hand && Math.abs(steerIn) > 0 && Math.abs(vF) < 24;
+      if (donut) vF += (8 - vF) * (1 - Math.exp(-dt * 3));
+      else if (hand) vF -= Math.sign(vF) * Math.min(Math.abs(vF), 7 * dt);
       vF = Math.max(-18, Math.min(vmax, vF));
+
+      // nitro = blue exhaust flames
+      if (nitro) {
+        rt.flame = Math.max(rt.flame, 0.7 + Math.random() * 0.3);
+        rt.flameBlue = 1;
+      } else rt.flameBlue *= Math.exp(-dt * 4);
 
       S.steer += (steerIn - S.steer) * (1 - Math.exp(-dt * 8));
       const sp = Math.abs(vF);
@@ -171,14 +186,17 @@ function Player({ city }: { city: CityData }) {
       const sliding = slip > 0.18 && sp > 10;
       if (hand) yawTarget *= 1.7;
       if (sliding) yawTarget += S.steer * 0.6; // counter-steer authority
+      if (donut) yawTarget = S.steer * 3.8;
       S.yawRate += (yawTarget - S.yawRate) * (1 - Math.exp(-dt * (hand || sliding ? 3.2 : 7)));
       let grip = 10;
-      if (hand) grip = 0.9;
+      if (donut) grip = 1.3;
+      else if (hand) grip = 0.9;
       else if (sliding && up) grip = 1.7;
       else if (sliding) grip = 3.2;
       vL *= Math.exp(-grip * dt);
       // a little lateral kick when the handbrake is pulled into a corner
       if (hand && sp > 14) vL += S.yawRate * sp * 0.035 * dt * 10;
+      if (donut) vL += S.yawRate * 3.2 * dt; // rear swings out around the front axle
 
       S.vel.set(fwd.x * vF + rgt.x * vL, fwd.z * vF + rgt.z * vL);
       S.heading += S.yawRate * dt;
@@ -202,8 +220,28 @@ function Player({ city }: { city: CityData }) {
           S.driftTimer = 0;
         }
       }
-      tele.drifting = drifting;
-      if (drifting) smoke.emit(S.pos, S.heading, speed);
+      // donut scoring: every full rotation counts, chained rotations multiply
+      if (donut && Math.abs(S.yawRate) > 1.8) {
+        S.donutOff = 0;
+        S.donutAngle += Math.abs(S.yawRate) * dt;
+        if (S.donutAngle >= Math.PI * 2) {
+          S.donutAngle -= Math.PI * 2;
+          S.donuts++;
+          const pts = 400 * S.donuts;
+          tele.score += pts;
+          flash(`DONUT ×${S.donuts}  +${pts.toLocaleString()}`);
+          if (S.donuts % 3 === 0) audio.crackle(5);
+        }
+      } else {
+        S.donutOff += dt;
+        if (S.donutOff > 0.8) {
+          S.donuts = 0;
+          S.donutAngle = 0;
+        }
+      }
+
+      tele.drifting = drifting || donut;
+      if (drifting || donut) smoke.emit(S.pos, S.heading, donut ? 30 : speed);
 
       // gearbox + audio
       const g = vF < -0.5 ? -1 : GEAR_TOP.findIndex((top, i) => i > 0 && Math.abs(vF) < top);
@@ -218,9 +256,14 @@ function Player({ city }: { city: CityData }) {
         tele.gear = String(gear);
         const lo = GEAR_TOP[gear - 1];
         const hi = GEAR_TOP[gear];
-        rt.rpm = 1300 + ((sp - lo) / (hi - lo)) * 6200 + (drifting ? 600 : 0);
+        rt.rpm = donut ? 5600 + Math.sin(clock.elapsedTime * 9) * 500 : 1300 + ((sp - lo) / (hi - lo)) * 6200 + (drifting ? 600 : 0);
       }
       rt.throttle += ((up ? 1 : 0) - rt.throttle) * (1 - Math.exp(-dt * 10));
+      if (keys.KeyB && !S.bursting) {
+        S.bursting = true;
+        audio.burst();
+        setTimeout(() => (S.bursting = false), 2200);
+      }
       if (st.engineOn) audio.setRpm(rt.rpm, rt.throttle);
       tele.boost = S.boost;
 
@@ -266,7 +309,7 @@ function Player({ city }: { city: CityData }) {
       if (keys.KeyF && rt.strike < 0) {
         rt.strike = 0;
         S.shockT = -0.55;
-        audio.roar();
+        audio.speak("strike");
         setTimeout(() => {
           audio.boom();
           rt.shake = 0.1;
@@ -382,6 +425,14 @@ function Player({ city }: { city: CityData }) {
       if (e.code === "KeyT") useExperience.getState().requestTransform("quick");
       if (e.code === "KeyC") useDrive.getState().cycleCam();
       if (e.code === "KeyH") useExperience.getState().toggleHeadlights();
+      if (e.code === "KeyV") robotTalk();
+      if (e.code === "KeyE") {
+        const ids = Object.keys(ENGINES) as EngineId[];
+        const st = useExperience.getState();
+        const next = ids[(ids.indexOf(st.config.engine) + 1) % ids.length];
+        st.setConfig({ engine: next });
+        flash(`EXHAUST NOTE // ${ENGINES[next].label.toUpperCase()}`);
+      }
       if (e.code === "KeyR") {
         S.pos.set(0, 0, -12);
         S.vel.set(0, 0);

@@ -29,8 +29,9 @@ export function SoundToggle() {
 export function Nav({ home = false }: { home?: boolean }) {
   return (
     <nav className="nav">
-      <Link href="/" className="brand">
+      <Link href="/" className="brand" title="Devil Protocol by Dev Mohtashim">
         DEVIL<b>//</b>PROTOCOL
+        <span className="brand-by">by Dev Mohtashim</span>
       </Link>
       <div className="nav-links">
         {home ? (

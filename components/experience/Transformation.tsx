@@ -40,6 +40,7 @@ export function Transformation() {
     if (st.transforming) return;
     seq.current = { time: 0, dir: st.mode === "car" ? "toRobot" : "toCar", kind: st.sequence, fired: new Set() };
     st.setTransforming(true);
+    if (!st.audioEnabled) st.notify("SOUND IS OFF // TAP SOUND TO HEAR THE MACHINE");
   }, [request]);
 
   useFrame((_, rawDt) => {
@@ -102,9 +103,12 @@ export function Transformation() {
         audio.stopEngine();
         useExperience.getState().setEngine(false);
       });
-      once("sv2", 4 * k, () => audio.servo(1.5 * k, 160, 700, 0.07));
-      once("sv3", 5.3 * k, () => audio.servo(1.6 * k, 260, 900, 0.06));
-      for (let i = 0; i < 7; i++) once(`lc${i}`, (4.2 + i * 0.42) * k, () => audio.clank(0.25 + Math.random() * 0.25));
+      once("sv2", 4 * k, () => audio.servo(1.5 * k, 160, 700, 0.12));
+      once("sv3", 5.3 * k, () => audio.servo(1.6 * k, 260, 900, 0.11));
+      once("rt1", 4.1 * k, () => audio.ratchet(1.4 * k, 0.4));
+      once("rt2", 5.7 * k, () => audio.ratchet(1.1 * k, 0.45));
+      once("hs2", 6.6 * k, () => audio.hiss(0.6));
+      for (let i = 0; i < 7; i++) once(`lc${i}`, (4.2 + i * 0.42) * k, () => audio.clank(0.35 + Math.random() * 0.3));
       rt.t = ramp(T, 4 * k, 7 * k);
       rt.shake = T > 4 * k && T < 7 * k ? 0.012 : rt.shake * Math.exp(-dt * 4);
       // 07-10 : eyes, lock-in, orbit
@@ -115,6 +119,7 @@ export function Transformation() {
         rt.shake = 0.06;
       });
       once("roar", 7.6 * k, () => audio.roar());
+      once("voice", (s.kind === "cinematic" ? 8.1 : 7.4) * k, () => audio.speak(s.kind === "cinematic" ? "online" : "quick"));
       if (T >= 8.6 * k) stage(STAGES.done);
       if (T >= D) {
         rt.t = 1;
@@ -130,7 +135,9 @@ export function Transformation() {
       const D = 4.5 * k;
       rt.orbit = clamp(T / D) * 0.5;
       stage(STAGES.revert);
-      once("sv", 0, () => audio.servo(2.4 * k, 800, 180, 0.07));
+      once("sv", 0, () => audio.servo(2.4 * k, 800, 180, 0.12));
+      once("vo", 0, () => audio.speak("revert"));
+      once("rr", 0.5 * k, () => audio.ratchet(2.2 * k, 0.4));
       for (let i = 0; i < 5; i++) once(`c${i}`, (0.4 + i * 0.6) * k, () => audio.clank(0.3));
       rt.eyes = 1 - ramp(T, 0, 0.4 * k);
       rt.t = 1 - ramp(T, 0.4 * k, 3.6 * k);

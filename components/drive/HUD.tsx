@@ -6,6 +6,8 @@ import { rt, useExperience } from "@/stores/experienceStore";
 import { useStatus } from "@/components/ui/ConfiguratorPanel";
 import { SoundToggle } from "@/components/ui/Nav";
 import { audio } from "@/lib/audio";
+import { ENGINES, type EngineId } from "@/lib/config";
+import { exhaustBurst, robotTalk } from "@/components/ui/Systems";
 
 const ENVS: { id: DriveEnv; label: string }[] = [
   { id: "night", label: "Night" },
@@ -32,6 +34,7 @@ export function HUD() {
   const mode = useExperience((s) => s.mode);
   const transforming = useExperience((s) => s.transforming);
   const status = useStatus();
+  const engine = useExperience((s) => s.config.engine);
 
   useEffect(() => {
     let raf = 0;
@@ -122,6 +125,27 @@ export function HUD() {
           </button>
         </div>
         <div className="hud-btns">
+          {mode === "car" ? (
+            <button className="chip fire" onClick={exhaustBurst} disabled={transforming}>
+              B · 🔥 Exhaust burst
+            </button>
+          ) : (
+            <button className="chip" onClick={robotTalk}>
+              V · ◉ Talk
+            </button>
+          )}
+          <button
+            className="chip"
+            onClick={() => {
+              const ids = Object.keys(ENGINES) as EngineId[];
+              const next = ids[(ids.indexOf(engine) + 1) % ids.length];
+              useExperience.getState().setConfig({ engine: next });
+            }}
+          >
+            E · Sound: {ENGINES[engine].label}
+          </button>
+        </div>
+        <div className="hud-btns">
           {ENVS.map((e, i) => (
             <button key={e.id} className={`chip ${env === e.id ? "on" : ""}`} onClick={() => useDrive.getState().setEnv(e.id)}>
               {i + 1} · {e.label}
@@ -131,11 +155,11 @@ export function HUD() {
         <div className="hud-help">
           {mode === "car" ? (
             <>
-              <kbd>W A S D</kbd> drive · <kbd>Space</kbd> handbrake drift · <kbd>Shift</kbd> nitro · <kbd>H</kbd> lights · <kbd>R</kbd> reset
+              <kbd>W A S D</kbd> drive · <kbd>Space</kbd> drift · <kbd>W</kbd>+<kbd>Space</kbd>+<kbd>A/D</kbd> donut · <kbd>Shift</kbd> nitro · <kbd>R</kbd> reset
             </>
           ) : (
             <>
-              <kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>F</kbd> devil strike
+              <kbd>W A S D</kbd> walk · <kbd>Shift</kbd> run · <kbd>Space</kbd> jump · <kbd>F</kbd> devil strike · <kbd>V</kbd> talk
             </>
           )}
         </div>
@@ -187,6 +211,7 @@ function TouchControls() {
         <button {...bind("KeyD")}>▶</button>
       </div>
       <div className="touch-pad">
+        <button {...bind("KeyB")}>🔥</button>
         <button {...bind("Space")}>DRIFT</button>
         <button {...bind("KeyS")}>▼</button>
         <button {...bind("KeyW")} className="gas">

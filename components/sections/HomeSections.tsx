@@ -7,6 +7,7 @@ import { ScrollTrigger } from "gsap/ScrollTrigger";
 import { rt, useExperience } from "@/stores/experienceStore";
 import { audio } from "@/lib/audio";
 import { ConfiguratorPanel } from "@/components/ui/ConfiguratorPanel";
+import { exhaustBurst } from "@/components/ui/Systems";
 import { STAGES } from "@/components/experience/Transformation";
 
 const SECTION_IDS = ["top", "showroom", "inside", "protocol", "configure", "unleashed"];
@@ -128,6 +129,7 @@ function Hero() {
           </span>
         </h1>
         <p className="lead">Beyond automotive engineering. Beyond human imagination. One machine. Two identities.</p>
+        <div className="hero-actions">
         <a
           className="btn btn-red btn-lg"
           href="#showroom"
@@ -137,6 +139,12 @@ function Hero() {
         >
           Enter the experience <span aria-hidden>↘</span>
         </a>
+        <div className="byline">
+          <span>Devil Protocol by</span>
+          <b>Dev Mohtashim</b>
+          <small>Design · 3D · Development</small>
+        </div>
+        </div>
       </div>
       <div className="hero-foot">
         <span>01 — THE AWAKENING</span>
@@ -186,6 +194,9 @@ function Showroom() {
           }}
         >
           <b>⏻</b> {engine ? "Rev engine" : "Start engine"}
+        </button>
+        <button className="tool fire" disabled={mode !== "car"} onClick={exhaustBurst}>
+          <b>🔥</b> Exhaust burst
         </button>
         <button className={`tool ${engine ? "" : "on"}`} disabled={!engine} onClick={() => st().setEngine(false)}>
           <b>■</b> Engine off
@@ -420,7 +431,10 @@ export function Footer() {
         <div className="brand">
           DEVIL<b>//</b>PROTOCOL
         </div>
-        <small>Engineered to evolve. © 2026</small>
+        <small className="footer-by">
+          Designed &amp; developed by <b>Dev Mohtashim</b>
+        </small>
+        <small>Engineered to evolve. © 2026 Dev Mohtashim</small>
       </div>
       <p>
         Unofficial fan concept and portfolio project. Not affiliated with, endorsed by, or sponsored by BMW AG. BMW and M5 are trademarks of their respective owner and are used here only to describe the inspiration. All 3D models are original and procedurally generated; specifications are fictional.

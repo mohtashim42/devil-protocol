@@ -1,8 +1,8 @@
 "use client";
 import { useExperience, type SequenceKind } from "@/stores/experienceStore";
-import { ARMORS, ENVS, EYES, PAINTS, RIMS, SPOILERS, type MachineConfig } from "@/lib/config";
+import { ARMORS, ENGINES, ENVS, EYES, PAINTS, RIMS, SPOILERS, type MachineConfig } from "@/lib/config";
 import { audio } from "@/lib/audio";
-import { shareBuild } from "./Systems";
+import { exhaustBurst, robotTalk, shareBuild } from "./Systems";
 
 function Group({ label, children }: { label: string; children: React.ReactNode }) {
   return (
@@ -129,6 +129,14 @@ export function ConfiguratorPanel({ sequence = "quick", compact = false }: { seq
         </>
       )}
 
+      <Group label="Exhaust note">
+        {Object.entries(ENGINES).map(([id, e]) => (
+          <button key={id} className={`chip ${config.engine === id ? "on" : ""}`} title={e.sub} onClick={() => set("engine", id as MachineConfig["engine"])}>
+            {e.label}
+          </button>
+        ))}
+      </Group>
+
       <Group label="Environment">
         {Object.entries(ENVS).map(([id, e]) => (
           <button key={id} className={`chip ${config.env === id ? "on" : ""}`} onClick={() => set("env", id as MachineConfig["env"])}>
@@ -156,6 +164,17 @@ export function ConfiguratorPanel({ sequence = "quick", compact = false }: { seq
         <button className="btn btn-red" disabled={transforming} onClick={() => useExperience.getState().requestTransform(sequence)}>
           {mode === "car" ? "⚡ Transform" : "↺ Vehicle"}
         </button>
+      </div>
+      <div className="cfg-actions">
+        {mode === "car" ? (
+          <button className="btn btn-ghost fire" disabled={transforming} onClick={exhaustBurst}>
+            🔥 Exhaust burst
+          </button>
+        ) : (
+          <button className="btn btn-ghost" disabled={transforming} onClick={robotTalk}>
+            ◉ Make it talk
+          </button>
+        )}
       </div>
       {!compact && (
         <div className="cfg-actions minor">

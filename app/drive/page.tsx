@@ -83,9 +83,14 @@ export default function DrivePage() {
                 Start muted
               </button>
             </div>
-            <Link href="/" className="link">
-              ← Back to the experience
-            </Link>
+            <div className="briefing-foot">
+              <Link href="/" className="link">
+                ← Back to the experience
+              </Link>
+              <span className="byline-inline">
+                Devil Protocol by <b>Dev Mohtashim</b>
+              </span>
+            </div>
           </div>
         </div>
       )}
