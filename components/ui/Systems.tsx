@@ -6,6 +6,7 @@ import { rt, useExperience } from "@/stores/experienceStore";
 import { audio } from "@/lib/audio";
 import { decodeConfig, encodeConfig } from "@/lib/config";
 import { STAGES } from "@/components/experience/Transformation";
+import { ShowcaseCard } from "./ShowcaseCard";
 
 export function Systems() {
   const engineOn = useExperience((s) => s.engineOn);
@@ -36,9 +37,15 @@ export function Systems() {
     try {
       secret = localStorage.getItem("dp-secret") === "1";
     } catch {}
+    let creator = false;
+    try {
+      creator = localStorage.getItem("dp-creator") === "1";
+    } catch {}
     if (secret) useExperience.setState({ secretUnlocked: true });
+    if (creator) useExperience.setState({ creatorUnlocked: true });
     if (cfg) {
       if (cfg.armor === "inferno" && !secret) cfg.armor = "standard";
+      if (cfg.paint === "creator" && !creator) cfg.paint = "obsidian";
       useExperience.getState().setConfig(cfg);
       useExperience.getState().notify("SHARED BUILD LOADED");
     }
@@ -61,6 +68,8 @@ export function Systems() {
     let idx = 0;
     let typed = "";
     const onKey = (e: KeyboardEvent) => {
+      const el = e.target as HTMLElement | null;
+      if (el && (el.tagName === "INPUT" || el.tagName === "TEXTAREA")) return;
       const k = e.key.length === 1 ? e.key.toLowerCase() : e.key;
       idx = k === konami[idx] ? idx + 1 : k === konami[0] ? 1 : 0;
       if (idx === konami.length) {
@@ -68,7 +77,18 @@ export function Systems() {
         useExperience.getState().unlockSecret();
         audio.roar();
       }
-      typed = (typed + (e.key.length === 1 ? e.key : "")).slice(-3);
+      typed = (typed + (e.key.length === 1 ? e.key.toLowerCase() : "")).slice(-3);
+      if (typed === "dev") {
+        typed = "";
+        const st = useExperience.getState();
+        if (!st.creatorUnlocked) {
+          st.unlockCreator();
+          audio.roar();
+        } else {
+          st.setConfig({ paint: "creator" });
+          st.notify("CREATOR EDITION // DEV MOHTASHIM");
+        }
+      }
       if (typed === "666") {
         typed = "";
         const st = useExperience.getState();
@@ -115,6 +135,7 @@ export function Systems() {
       <Toast />
       <Subtitle />
       <TransformOverlay />
+      <ShowcaseCard />
     </>
   );
 }

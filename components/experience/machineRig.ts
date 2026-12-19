@@ -5,7 +5,7 @@
 import * as THREE from "three";
 import { mergeVertices } from "three/examples/jsm/utils/BufferGeometryUtils.js";
 import { rt } from "@/stores/experienceStore";
-import { ARMORS, EYES, PAINTS, type MachineConfig } from "@/lib/config";
+import { ARMORS, EYES, LIVERIES, PAINTS, type MachineConfig } from "@/lib/config";
 
 const V = (x = 0, y = 0, z = 0) => new THREE.Vector3(x, y, z);
 const clamp = (x: number, a = 0, b = 1) => Math.min(b, Math.max(a, x));
@@ -250,6 +250,15 @@ export class MachineRig {
   neonLight: THREE.PointLight;
   coreSpin: THREE.Object3D[] = [];
   flames: THREE.Group[] = [];
+  signatures: THREE.Mesh[] = [];
+  weaponVariants: Record<string, THREE.Object3D[]> = { fists: [], blade: [], cannon: [], shield: [] };
+  plateMesh: THREE.Mesh | null = null;
+  private plateCanvas = typeof document !== "undefined" ? document.createElement("canvas") : null;
+  private plateTex = this.plateCanvas ? new THREE.CanvasTexture(this.plateCanvas) : null;
+  private plateMat = new THREE.MeshStandardMaterial({ map: this.plateTex, roughness: 0.5, metalness: 0.1, polygonOffset: true, polygonOffsetFactor: -2 });
+  private plateText = "";
+  private sigMat = new THREE.MeshBasicMaterial({ map: signatureTexture(), transparent: true, depthWrite: false, toneMapped: false, polygonOffset: true, polygonOffsetFactor: -2 });
+  private livery = { uLivery: { value: 0 }, uLivCol: { value: new THREE.Color("#ff1438") }, uLivCol2: { value: new THREE.Color("#060608") } };
   private flameOuter = new THREE.MeshBasicMaterial({ color: new THREE.Color(4, 1.1, 0.15), transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   private flameInner = new THREE.MeshBasicMaterial({ color: new THREE.Color(6, 4.5, 2.2), transparent: true, opacity: 0.9, blending: THREE.AdditiveBlending, depthWrite: false, toneMapped: false });
   private flameGeoOuter = (() => {
@@ -276,6 +285,7 @@ export class MachineRig {
   time = 0;
 
   constructor() {
+    installLivery(this.mats.paint, this.livery);
     this.root.add(this.body);
     this.buildBody();
     this.buildWheels();
@@ -355,6 +365,7 @@ export class MachineRig {
     taper: Taper = bodyTaper
   ) {
     const { geo, center } = profilePiece(z0, z1, xMin, xMax, top, bottom, taper);
+    if (mat === this.mats.paint) tagLivery(geo, center);
     return this.addPart({ name, kind: "body", carP: center.clone(), carQ: q(), center, ...pose }, mesh(geo, mat));
   }
 
@@ -480,6 +491,12 @@ export class MachineRig {
       this.attach(fdoor, mesh(box(0.02, 0.03, 0.18), m.chrome), s * 0.99, 0.88, 0.2);
       // RED character line
       this.attach(fdoor, mesh(box(0.01, 0.01, 1.05), m.accent, false), s * 0.985, 0.62, 0.36);
+      // Creator Edition signature (only with the secret gold paint)
+      const sig = new THREE.Mesh(new THREE.PlaneGeometry(0.86, 0.17), this.sigMat);
+      sig.rotation.y = s * HALF_PI;
+      sig.renderOrder = 2;
+      this.attach(fdoor, sig, s * 0.995, 0.46, 0.36);
+      this.signatures.push(sig);
 
       // REAR DOOR -> shin armour
       const rdoor = this.panel(`rdoor${s}`, -1.0, -0.2, xd[0], xd[1], flat(0.3), m.paint, {
@@ -543,6 +560,13 @@ export class MachineRig {
         this.attach(bump, flame, s * x, 0.32, -2.58);
         this.flames.push(flame);
       }
+      // licence plate (one plate, carried by the right bumper half)
+      if (s > 0) {
+        const plate = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.12), this.plateMat);
+        plate.rotation.y = Math.PI;
+        this.attach(bump, plate, 0, 0.56, -2.537);
+        this.plateMesh = plate;
+      }
       // diffuser fins
       for (let i = 0; i < 3; i++) this.attach(bump, mesh(box(0.025, 0.16, 0.34), m.carbon), s * (0.1 + i * 0.12), 0.29, -2.33);
       this.attach(bump, mesh(box(0.9, 0.012, 0.012), m.accent, false), s * 0.5, 0.215, -2.52);
@@ -573,6 +597,7 @@ export class MachineRig {
       mesh(cabGeo, m.glass)
     );
     const { geo: roofGeo, center: roofC } = profilePiece(-0.95, 0.28, -0.8, 0.8, (z) => cabTop(z) + 0.018, (z) => cabTop(z) - 0.03, cabinTaper, 0.012);
+    tagLivery(roofGeo, roofC);
     this.attach(cabin, mesh(roofGeo, m.paint), roofC.x, roofC.y, roofC.z);
     // B-pillars
     for (const s of [-1, 1]) {
@@ -874,6 +899,44 @@ export class MachineRig {
       add(`spikes${s}`, V(s * 1.45, 5.05, 0), spikes, { delay: 0.55 });
       this.heavyExtras.push(spikes);
     }
+    // weapons (one set is visible, chosen in the configurator)
+    const weapon = (id: string, name: string, side: 1 | -1, robP: THREE.Vector3, ...items: THREE.Object3D[]) => {
+      const inner = grp(...items);
+      this.weaponVariants[id].push(inner);
+      add(name, robP, inner, { limb: { type: "arm", side, lower: true }, delay: 0.62 });
+    };
+    weapon(
+      "blade",
+      "w-blade",
+      1,
+      V(1.5, 1.35, 0.1),
+      at(mesh(box(0.05, 1.7, 0.2), m.chrome), 0, 0, 0),
+      at(mesh(new THREE.ConeGeometry(0.1, 0.36, 4), m.chrome), 0, -1.02, 0, Math.PI, Math.PI / 4, 0),
+      at(mesh(box(0.014, 1.62, 0.02), m.accent, false), 0, -0.02, 0.11),
+      at(mesh(box(0.3, 0.08, 0.3), m.dark), 0, 0.86, 0)
+    );
+    weapon(
+      "cannon",
+      "w-cannon",
+      1,
+      V(1.66, 2.7, 0.14),
+      at(mesh(cyl(0.15, 1.1, 16, 0.17), m.frame), 0, 0, 0),
+      at(mesh(cyl(0.1, 0.3, 14), m.dark), 0, -0.66, 0),
+      at(mesh(new THREE.TorusGeometry(0.11, 0.025, 8, 24), m.accent, false), 0, -0.82, 0, HALF_PI, 0, 0),
+      at(mesh(new THREE.CircleGeometry(0.08, 16), m.core, false), 0, -0.83, 0, HALF_PI, 0, 0),
+      at(mesh(box(0.02, 0.8, 0.02), m.accent, false), 0.16, 0, 0)
+    );
+    weapon(
+      "shield",
+      "w-shield",
+      -1,
+      V(-1.74, 2.78, 0.1),
+      at(mesh(box(0.08, 1.3, 0.86), m.frame), 0, 0, 0),
+      at(mesh(box(0.1, 1.1, 0.06), m.accent, false), 0, 0, 0),
+      at(mesh(box(0.1, 0.06, 0.66), m.accent, false), 0, 0.2, 0),
+      at(mesh(new THREE.ConeGeometry(0.08, 0.3, 6), m.chrome), -0.12, 0.2, 0, 0, 0, HALF_PI)
+    );
+
     // legs
     for (const s of [-1, 1] as const) {
       add(`hip${s}`, V(s * 0.52, 2.66, 0), mesh(new THREE.SphereGeometry(0.24, 16, 12), m.chrome), { limb: { type: "leg", side: s } });
@@ -928,6 +991,20 @@ export class MachineRig {
     m.frame.roughness = fr;
     void ARMORS;
     m.robotEye.color.copy(cfg.armor === "inferno" ? new THREE.Color("#ff7a00") : this.eyeColor).multiplyScalar(4);
+
+    // livery, plate, signature, weapon
+    const livIdx = Object.keys(LIVERIES).indexOf(cfg.livery ?? "none");
+    this.livery.uLivery.value = Math.max(0, livIdx);
+    this.livery.uLivCol.value.copy(this.eyeColor);
+    this.livery.uLivCol2.value.set(cfg.paint === "creator" ? "#120d05" : "#060608");
+    this.signatures.forEach((s) => (s.visible = cfg.paint === "creator"));
+    for (const [k, list] of Object.entries(this.weaponVariants)) list.forEach((o) => (o.visible = k === (cfg.weapon ?? "fists")));
+    const plate = cfg.plate || "DEVIL 666";
+    if (plate !== this.plateText && this.plateCanvas && this.plateTex) {
+      this.plateText = plate;
+      drawPlate(this.plateCanvas, plate);
+      this.plateTex.needsUpdate = true;
+    }
   }
 
   // ---- per-frame --------------------------------------------------------------
@@ -1147,4 +1224,120 @@ function radialTexture() {
   const tex = new THREE.CanvasTexture(c);
   tex.colorSpace = THREE.SRGBColorSpace;
   return tex;
+}
+
+// ---------------------------------------------------------------------------
+// Livery: painted procedurally in the paint shader from car-space coordinates,
+// so stripes and flames stay glued to each panel as it moves into the robot.
+// ---------------------------------------------------------------------------
+function tagLivery(geo: THREE.BufferGeometry, center: THREE.Vector3) {
+  const p = geo.attributes.position as THREE.BufferAttribute;
+  const car = new Float32Array(p.count * 3);
+  for (let i = 0; i < p.count; i++) {
+    car[i * 3] = p.getX(i) + center.x;
+    car[i * 3 + 1] = p.getY(i) + center.y;
+    car[i * 3 + 2] = p.getZ(i) + center.z;
+  }
+  geo.setAttribute("aCar", new THREE.BufferAttribute(car, 3));
+  geo.setAttribute("aLiv", new THREE.BufferAttribute(new Float32Array(p.count).fill(1), 1));
+}
+
+function installLivery(mat: THREE.MeshPhysicalMaterial, uniforms: Record<string, THREE.IUniform>) {
+  mat.onBeforeCompile = (shader) => {
+    Object.assign(shader.uniforms, uniforms);
+    shader.vertexShader = shader.vertexShader
+      .replace("#include <common>", "#include <common>\nattribute vec3 aCar;\nattribute float aLiv;\nvarying vec3 vCar;\nvarying float vLiv;\nvarying vec3 vObjN;")
+      .replace("#include <begin_vertex>", "#include <begin_vertex>\nvCar = aCar;\nvLiv = aLiv;\nvObjN = normal;");
+    shader.fragmentShader = shader.fragmentShader
+      .replace(
+        "#include <common>",
+        `#include <common>
+uniform float uLivery;
+uniform vec3 uLivCol;
+uniform vec3 uLivCol2;
+varying vec3 vCar;
+varying float vLiv;
+varying vec3 vObjN;`
+      )
+      .replace(
+        "#include <color_fragment>",
+        `#include <color_fragment>
+if (vLiv > 0.5 && uLivery > 0.5) {
+  float liv = 0.0;
+  vec3 col = uLivCol;
+  vec3 n = normalize(vObjN);
+  if (uLivery < 1.5) {
+    float ax = abs(vCar.x);
+    liv = step(0.09, ax) * step(ax, 0.3) * step(0.3, n.y + abs(n.z));
+  } else if (uLivery < 2.5) {
+    float f = clamp((vCar.z + 0.6) / 3.2, 0.0, 1.0);
+    float wav = 0.55 + 0.45 * sin(vCar.z * 10.0 + 1.3) * sin(vCar.z * 3.7 + 0.4);
+    float side = step(0.55, abs(n.x)) * step(abs(vCar.y - 0.56), 0.04 + 0.3 * f * wav) * step(-0.6, vCar.z);
+    float hood = step(0.5, n.y) * step(0.9, vCar.z) * step(abs(vCar.x), 0.6 * f * wav);
+    liv = max(side, hood);
+    col = mix(vec3(0.9, 0.08, 0.01), vec3(1.0, 0.62, 0.05), f * wav);
+  } else if (uLivery < 3.5) {
+    liv = step(vCar.y, 0.52);
+    col = uLivCol2;
+    if (abs(vCar.y - 0.52) < 0.012) col = uLivCol;
+  } else {
+    vec2 p = vCar.xz * 9.0;
+    vec2 r = vec2(1.0, 1.732);
+    vec2 h = r * 0.5;
+    vec2 a = mod(p, r) - h;
+    vec2 b = mod(p - h, r) - h;
+    vec2 g = dot(a, a) < dot(b, b) ? a : b;
+    float d = max(dot(abs(g), vec2(0.5, 0.866)), abs(g.x));
+    liv = step(0.45, n.y);
+    col = mix(vec3(0.03, 0.03, 0.035), uLivCol * 0.5, smoothstep(0.42, 0.48, d));
+  }
+  diffuseColor.rgb = mix(diffuseColor.rgb, col, liv);
+}`
+      );
+  };
+  mat.customProgramCacheKey = () => "dp-livery";
+  mat.needsUpdate = true;
+}
+
+function drawPlate(c: HTMLCanvasElement, text: string) {
+  c.width = 512;
+  c.height = 118;
+  const ctx = c.getContext("2d")!;
+  ctx.fillStyle = "#f4f4f0";
+  ctx.fillRect(0, 0, 512, 118);
+  ctx.fillStyle = "#0b0c10";
+  ctx.fillRect(0, 0, 56, 118);
+  ctx.fillStyle = "#ff1438";
+  ctx.font = "bold 26px sans-serif";
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.fillText("DP", 28, 59);
+  ctx.strokeStyle = "#0b0c10";
+  ctx.lineWidth = 6;
+  ctx.strokeRect(3, 3, 506, 112);
+  ctx.fillStyle = "#0b0c10";
+  ctx.font = "bold 74px sans-serif";
+  ctx.fillText(text, 284, 62, 430);
+}
+
+function signatureTexture() {
+  if (typeof document === "undefined") return null;
+  const c = document.createElement("canvas");
+  c.width = 1024;
+  c.height = 200;
+  const ctx = c.getContext("2d")!;
+  ctx.clearRect(0, 0, c.width, c.height);
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.font = "italic 600 110px 'Brush Script MT', 'Segoe Script', cursive";
+  ctx.shadowColor = "rgba(255,170,60,0.8)";
+  ctx.shadowBlur = 18;
+  ctx.fillStyle = "#fff4dc";
+  ctx.fillText("Dev Mohtashim", 512, 96);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = "rgba(255,255,255,0.9)";
+  ctx.fillRect(220, 168, 584, 3);
+  const t = new THREE.CanvasTexture(c);
+  t.colorSpace = THREE.SRGBColorSpace;
+  return t;
 }

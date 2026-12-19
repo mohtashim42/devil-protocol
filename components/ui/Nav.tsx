@@ -45,6 +45,7 @@ export function Nav({ home = false }: { home?: boolean }) {
           <Link href="/">Experience</Link>
         )}
         <Link href="/configurator">Configurator</Link>
+        <Link href="/about">About</Link>
         <Link href="/drive" className="nav-drive">
           Drive ↗
         </Link>

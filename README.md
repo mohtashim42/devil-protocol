@@ -51,6 +51,7 @@ lib/config.ts             option catalogue + share-link encoding
 ## Secrets
 - `↑ ↑ ↓ ↓ ← → ← → B A` unlocks the **Inferno** armour.
 - Type `666` for a hidden sequence (car: launch-control revs, robot: devil strike).
+- Type `dev` to unlock the gold **Creator Edition** (signed doors, "DEV" plate).
 
 ## Drive controls
 | Key | Vehicle | Robot |
@@ -62,7 +63,21 @@ lib/config.ts             option catalogue + share-link encoding
 | B | **exhaust burst** (rev + flame-spitting backfire) | — |
 | E | cycle **exhaust note**: V8 Biturbo, V10 Scream, V12 Opera, I6 Turbo, Supercharged | |
 | V | — | **robot talks** |
-| F | — | devil strike |
-| T / C / P / 1-3 | transform / camera / photo mode / weather | |
+| F | — | fire equipped weapon (fists / blade / cannon / shield) |
+| T / C / P | transform / camera / photo mode | |
+| 1-5 | weather: night, rain, cyber, sunset, fog | |
+| Esc | pause menu (missions, map, settings, controls, exit to website) | |
+| Enter | start / accept the mission at a marker | |
+| M / N / K / R | city map / radio station / replay / reset to road | |
+
+A gamepad also works (A drift, X nitro, Y transform, RB strike, Menu pause; rumble is supported).
+
+## Game mode (/drive)
+- **Devil City:** a large open world with downtown, midtown, a harbour, an industrial zone, a park, a stunt park with ramps, a race arena, tunnels and a ring highway. It has traffic and police (wanted stars, evade or get busted).
+- **Career:** 12 missions across 4 chapters (time trials, races vs AI rivals, drift, airtime, robot drone combat, escapes). Bronze/silver/gold medals, cash, ranks and progress are saved in localStorage.
+- **Ghost challenges:** after a mission, share a link. A friend who opens it races against your ghost.
+- **Radio:** 4 procedurally generated stations (press N).
+- **Replay:** cinematic replay of the last 25 seconds (press K).
+- The **← Exit** button (top-left) or the pause menu's **Exit to website** returns to the main site.
 
 The robot voice uses the browser's speech synthesis (pitched down) layered with a synthesised vocoder buzz, and every line is shown as a subtitle.

@@ -432,7 +432,7 @@ export function Footer() {
           DEVIL<b>//</b>PROTOCOL
         </div>
         <small className="footer-by">
-          Designed &amp; developed by <b>Dev Mohtashim</b>
+          Designed &amp; developed by <b>Dev Mohtashim</b> · <a href="/about" className="link">About the creator</a>
         </small>
         <small>Engineered to evolve. © 2026 Dev Mohtashim</small>
       </div>

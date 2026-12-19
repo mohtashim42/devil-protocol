@@ -310,6 +310,7 @@ class AudioEngine {
   /** Big showpiece: rev to the limiter, then a volley of flame-spitting bangs. */
   burst() {
     if (!this.enabled) return;
+    this.duck(0.3, 2.2);
     if (!this.engine) this.startEngine(true);
     this.rev(1, 0.45);
     const shots = [0, 120, 210, 380, 450, 600, 760, 840, 1000, 1200];
@@ -480,6 +481,7 @@ class AudioEngine {
     this.onSpeak?.(text);
     if (!this.enabled || !this.ctx || !this.master) return;
     const dur = Math.max(0.9, text.length * 0.068);
+    this.duck(0.35, dur + 0.6);
 
     // vocoder buzz layer
     const ctx = this.ctx;
@@ -573,6 +575,149 @@ class AudioEngine {
 
   get currentRpm() {
     return this.rpm;
+  }
+
+  // ---- game sounds ------------------------------------------------------------
+  private music: GainNode | null = null;
+  private duckGain: GainNode | null = null;
+  private siren: { osc: OscillatorNode; lfo: OscillatorNode; gain: GainNode } | null = null;
+
+  get context() {
+    return this.ctx;
+  }
+
+  /** Bus for the in-game radio (ducked under bursts and voice lines). */
+  musicBus() {
+    if (!this.ctx || !this.master) return null;
+    if (!this.music) {
+      this.duckGain = this.ctx.createGain();
+      this.music = this.ctx.createGain();
+      this.music.gain.value = 0.55;
+      this.music.connect(this.duckGain).connect(this.master);
+    }
+    return this.music;
+  }
+
+  duck(amount = 0.35, seconds = 1.5) {
+    if (!this.ctx || !this.duckGain) return;
+    const g = this.duckGain.gain;
+    const t = this.ctx.currentTime;
+    g.cancelScheduledValues(t);
+    g.setTargetAtTime(amount, t, 0.05);
+    g.setTargetAtTime(1, t + seconds, 0.4);
+  }
+
+  private tone(freq: number, dur: number, vol: number, type: OscillatorType = "sine", glideTo?: number, delay = 0) {
+    if (!this.enabled || !this.ctx || !this.master) return;
+    const t = this.ctx.currentTime + delay;
+    const o = this.ctx.createOscillator();
+    o.type = type;
+    o.frequency.setValueAtTime(freq, t);
+    if (glideTo) o.frequency.exponentialRampToValueAtTime(glideTo, t + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(vol, t + 0.01);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + dur);
+    o.connect(g).connect(this.master);
+    o.start(t);
+    o.stop(t + dur + 0.02);
+  }
+
+  /** Upshift: a quick ignition cut with a small pop. */
+  shift() {
+    if (!this.engine) return;
+    this.noiseBurst(0.07, 900, 0.18, "bandpass");
+    this.onPop?.(0.15);
+  }
+
+  beep(high = false) {
+    this.tone(high ? 1320 : 660, high ? 0.5 : 0.22, 0.2, "square");
+  }
+
+  chime() {
+    this.tone(880, 0.25, 0.14, "triangle");
+    this.tone(1320, 0.35, 0.12, "triangle", undefined, 0.08);
+  }
+
+  cash() {
+    [1046, 1318, 1568, 2093].forEach((f, i) => this.tone(f, 0.3, 0.1, "triangle", undefined, i * 0.07));
+  }
+
+  fail() {
+    this.tone(330, 0.5, 0.15, "sawtooth", 160);
+  }
+
+  laser() {
+    this.tone(1900, 0.5, 0.18, "sawtooth", 110);
+    this.tone(950, 0.45, 0.12, "square", 80);
+    this.noiseBurst(0.35, 2400, 0.2, "bandpass");
+  }
+
+  slash() {
+    if (!this.enabled || !this.ctx || !this.master || !this.noiseBuf) return;
+    const t = this.ctx.currentTime;
+    const s = this.ctx.createBufferSource();
+    s.buffer = this.noiseBuf;
+    const f = this.ctx.createBiquadFilter();
+    f.type = "bandpass";
+    f.Q.value = 3;
+    f.frequency.setValueAtTime(600, t);
+    f.frequency.exponentialRampToValueAtTime(6000, t + 0.25);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.exponentialRampToValueAtTime(0.5, t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.0001, t + 0.32);
+    s.connect(f).connect(g).connect(this.master);
+    s.start(t, Math.random());
+    s.stop(t + 0.35);
+    this.tone(2400, 0.4, 0.05, "sine", 3200);
+  }
+
+  pulseBlast() {
+    this.tone(60, 0.9, 0.5, "sine", 28);
+    this.tone(400, 0.6, 0.1, "sawtooth", 1600);
+    this.noiseBurst(0.6, 300, 0.4, "lowpass");
+  }
+
+  explode() {
+    this.noiseBurst(0.7, 500, 0.55, "lowpass");
+    this.tone(90, 0.6, 0.4, "sine", 30);
+    this.clank(0.2);
+  }
+
+  /** Police siren loop (wail). */
+  setSiren(level: number) {
+    if (!this.enabled || !this.ctx || !this.master) level = 0;
+    if (level <= 0) {
+      if (this.siren && this.ctx) {
+        const s = this.siren;
+        s.gain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.2);
+        setTimeout(() => {
+          s.osc.stop();
+          s.lfo.stop();
+        }, 800);
+        this.siren = null;
+      }
+      return;
+    }
+    const ctx = this.ctx!;
+    if (!this.siren) {
+      const osc = ctx.createOscillator();
+      osc.type = "triangle";
+      osc.frequency.value = 900;
+      const lfo = ctx.createOscillator();
+      lfo.frequency.value = 0.45;
+      const lfoGain = ctx.createGain();
+      lfoGain.gain.value = 380;
+      lfo.connect(lfoGain).connect(osc.frequency);
+      const gain = ctx.createGain();
+      gain.gain.value = 0;
+      osc.connect(gain).connect(this.master!);
+      osc.start();
+      lfo.start();
+      this.siren = { osc, lfo, gain };
+    }
+    this.siren.gain.gain.setTargetAtTime(Math.min(0.09, level * 0.09), ctx.currentTime, 0.2);
   }
 }
 

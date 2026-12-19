@@ -48,11 +48,16 @@ export function PhotoCapture({ name = "devil-protocol" }: { name?: string }) {
       return;
     }
     const prev = gl.getPixelRatio();
-    const ratio = Math.min(4, 3840 / Math.max(1, size.width));
+    const card = useExperience.getState().captureMode === "card";
+    const ratio = card ? Math.min(2, 1600 / Math.max(1, size.width)) : Math.min(4, 3840 / Math.max(1, size.width));
     gl.setPixelRatio(ratio);
     gl.render(scene, camera);
-    const url = gl.domElement.toDataURL("image/png");
+    const url = gl.domElement.toDataURL(card ? "image/jpeg" : "image/png", 0.92);
     gl.setPixelRatio(prev);
+    if (card) {
+      useExperience.setState({ cardImage: url });
+      return;
+    }
     const a = document.createElement("a");
     a.href = url;
     a.download = `${name}-${Date.now()}.png`;

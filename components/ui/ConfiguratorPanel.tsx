@@ -1,6 +1,6 @@
 "use client";
 import { useExperience, type SequenceKind } from "@/stores/experienceStore";
-import { ARMORS, ENGINES, ENVS, EYES, PAINTS, RIMS, SPOILERS, type MachineConfig } from "@/lib/config";
+import { ARMORS, ENGINES, ENVS, EYES, LIVERIES, PAINTS, RIMS, SPOILERS, WEAPONS, cleanPlate, type MachineConfig } from "@/lib/config";
 import { audio } from "@/lib/audio";
 import { exhaustBurst, robotTalk, shareBuild } from "./Systems";
 
@@ -31,6 +31,7 @@ export function ConfiguratorPanel({ sequence = "quick", compact = false }: { seq
   const engineOn = useExperience((s) => s.engineOn);
   const headlights = useExperience((s) => s.headlights);
   const secret = useExperience((s) => s.secretUnlocked);
+  const creator = useExperience((s) => s.creatorUnlocked);
   const status = useStatus();
 
   const set = <K extends keyof MachineConfig>(k: K, v: MachineConfig[K]) => {
@@ -65,12 +66,21 @@ export function ConfiguratorPanel({ sequence = "quick", compact = false }: { seq
       </div>
 
       <Group label="Exterior finish">
-        {Object.entries(PAINTS).map(([id, p]) => (
-          <button key={id} className={`swatch ${config.paint === id ? "on" : ""}`} onClick={() => set("paint", id as MachineConfig["paint"])} title={p.label}>
-            <span style={{ background: `radial-gradient(circle at 35% 30%, #ffffff55, ${p.color} 45%, #000 100%)` }} />
-            <small>{p.label}</small>
-          </button>
-        ))}
+        {Object.entries(PAINTS).map(([id, p]) => {
+          const locked = p.secret && !creator;
+          return (
+            <button
+              key={id}
+              className={`swatch ${config.paint === id ? "on" : ""} ${locked ? "locked" : ""}`}
+              disabled={locked}
+              onClick={() => set("paint", id as MachineConfig["paint"])}
+              title={locked ? "Locked. Type the creator's three letters…" : p.label}
+            >
+              <span style={{ background: locked ? "#16171c" : `radial-gradient(circle at 35% 30%, #ffffff55, ${p.color} 45%, #000 100%)` }} />
+              <small>{locked ? "???" : p.label}</small>
+            </button>
+          );
+        })}
       </Group>
 
       <Group label="Devil eye lighting">
@@ -100,6 +110,23 @@ export function ConfiguratorPanel({ sequence = "quick", compact = false }: { seq
               </button>
             ))}
           </Group>
+          <Group label="Livery">
+            {Object.entries(LIVERIES).map(([id, r]) => (
+              <button key={id} className={`chip ${config.livery === id ? "on" : ""}`} onClick={() => set("livery", id as MachineConfig["livery"])}>
+                {r.label}
+              </button>
+            ))}
+          </Group>
+          <Group label="Licence plate">
+            <input
+              className="plate-input"
+              value={config.plate}
+              maxLength={9}
+              spellCheck={false}
+              aria-label="Licence plate text"
+              onChange={(e) => setConfig({ plate: cleanPlate(e.target.value) })}
+            />
+          </Group>
           <Group label="Neon underglow">
             <button className={`chip ${config.neon ? "on" : ""}`} onClick={() => set("neon", !config.neon)}>
               {config.neon ? "On" : "Off"}
@@ -125,6 +152,21 @@ export function ConfiguratorPanel({ sequence = "quick", compact = false }: { seq
                 </button>
               );
             })}
+          </Group>
+          <Group label="Robot weapon">
+            {Object.entries(WEAPONS).map(([id, w]) => (
+              <button
+                key={id}
+                className={`chip ${config.weapon === id ? "on" : ""}`}
+                title={w.sub}
+                onClick={() => {
+                  set("weapon", id as MachineConfig["weapon"]);
+                  if (mode === "car" && !transforming) useExperience.getState().notify(`${w.label.toUpperCase()} // TRANSFORM TO SEE IT`);
+                }}
+              >
+                {w.label}
+              </button>
+            ))}
           </Group>
         </>
       )}
@@ -178,6 +220,9 @@ export function ConfiguratorPanel({ sequence = "quick", compact = false }: { seq
       </div>
       {!compact && (
         <div className="cfg-actions minor">
+          <button className="link" onClick={() => useExperience.getState().openCard()}>
+            Showcase card ★
+          </button>
           <button className="link" onClick={shareBuild}>
             Share build ↗
           </button>

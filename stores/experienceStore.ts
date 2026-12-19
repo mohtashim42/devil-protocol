@@ -40,10 +40,18 @@ export interface ExperienceState {
   setShowLabels: (v: boolean) => void;
   secretUnlocked: boolean;
   unlockSecret: () => void;
+  creatorUnlocked: boolean;
+  unlockCreator: () => void;
+  /** Showcase card: last captured frame (data URL) and whether the card is open. */
+  cardImage: string | null;
+  cardOpen: boolean;
+  openCard: () => void;
+  closeCard: () => void;
   toast: { id: number; text: string } | null;
   notify: (text: string) => void;
   captureRequest: number;
-  requestCapture: () => void;
+  captureMode: "download" | "card";
+  requestCapture: (mode?: "download" | "card") => void;
   subtitle: { id: number; text: string } | null;
   say: (text: string) => void;
 }
@@ -89,10 +97,23 @@ export const useExperience = create<ExperienceState>((set, get) => ({
     set((s) => ({ secretUnlocked: true, config: { ...s.config, armor: "inferno" } }));
     get().notify("SECRET UNLOCKED // INFERNO ARMOR");
   },
+  creatorUnlocked: false,
+  unlockCreator: () => {
+    try {
+      localStorage.setItem("dp-creator", "1");
+    } catch {}
+    set((s) => ({ creatorUnlocked: true, config: { ...s.config, paint: "creator", plate: "DEV" } }));
+    get().notify("CREATOR EDITION UNLOCKED // SIGNED BY DEV MOHTASHIM");
+  },
+  cardImage: null,
+  cardOpen: false,
+  openCard: () => set((s) => ({ cardOpen: true, cardImage: null, captureMode: "card", captureRequest: s.captureRequest + 1 })),
+  closeCard: () => set({ cardOpen: false }),
   toast: null,
   notify: (text) => set({ toast: { id: Date.now(), text } }),
   captureRequest: 0,
-  requestCapture: () => set((s) => ({ captureRequest: s.captureRequest + 1 })),
+  captureMode: "download",
+  requestCapture: (mode = "download") => set((s) => ({ captureMode: mode, captureRequest: s.captureRequest + 1 })),
   subtitle: null,
   say: (text) => set({ subtitle: { id: Date.now(), text } }),
 }));
@@ -128,4 +149,6 @@ export const rt = {
   throttle: 0,
   flame: 0, // exhaust flame size 0..1
   flameBlue: 0, // nitro flame colour 0..1
+  timeScale: 1, // slow-motion factor for the drive game
+  slowmo: 0, // seconds of slow motion left (wall clock)
 };
